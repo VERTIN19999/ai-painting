@@ -1,0 +1,13 @@
+{
+  "name": "huajing-ai-painting",
+  "version": "1.0.0",
+  "description": "画境 · 本地 AI 绘画工坊（支持火山方舟 Seedream / 阿里百炼 Qwen-Image·万相 / Gemini / OpenAI 兼容）",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

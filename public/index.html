@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>画境 · AI 绘画工坊</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
+    <div class="bg-grid"></div>
+  </div>
+
+  <div id="app" class="app">
+    <header class="topbar">
+      <button class="brand" id="brandHome" title="回到创作台">
+        <span class="brand-mark">
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none" aria-hidden="true">
+            <path d="M16 3l3.2 8.8L28 15l-8.8 3.2L16 27l-3.2-8.8L4 15l8.8-3.2L16 3z" fill="currentColor"/>
+            <circle cx="25" cy="7" r="2.2" fill="currentColor" opacity=".7"/>
+            <circle cx="7" cy="24" r="1.6" fill="currentColor" opacity=".55"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">画境</span>
+          <span class="brand-sub">ATELIER · AI 绘画工坊</span>
+        </span>
+      </button>
+
+      <nav class="tabs" id="mainTabs" aria-label="主导航">
+        <button class="tab active" data-view="studio">创作台</button>
+        <button class="tab" data-view="gallery">画廊<span class="tab-badge" id="tabGalleryCount">0</span></button>
+        <button class="tab" data-view="templates">模板库</button>
+        <button class="tab" data-view="quota">额度中心</button>
+      </nav>
+
+      <div class="top-actions">
+        <span class="status-pill" id="providerStatus"><i></i><span>火山方舟</span></span>
+        <button class="btn-ghost btn-settings" id="btnOpenSettings" title="API 设置"></button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- ============================ 创作台 ============================ -->
+      <section class="view active" id="view-studio">
+        <aside class="panel control-panel">
+          <div class="panel-scroll" id="controlScroll">
+            <div class="field">
+              <div class="field-label">
+                <span>绘画平台</span>
+                <button type="button" class="link-btn" id="btnInlineSettings">配置 Key</button>
+              </div>
+              <div class="select-wrap"><select id="selProvider" class="select"></select></div>
+            </div>
+
+            <div class="field">
+              <div class="field-label">
+                <span>模型</span>
+                <span class="field-hint" id="modelHint"></span>
+              </div>
+              <div class="select-wrap"><select id="selModel" class="select"></select></div>
+              <input type="text" id="inpCustomModel" class="input hidden" placeholder="填写模型名 / Endpoint ID（ep-...）" autocomplete="off" spellcheck="false" />
+              <p class="model-desc" id="modelDesc"></p>
+            </div>
+
+            <div class="field">
+              <div class="field-label">
+                <span>参考图 <em class="opt">可选 · 图生图</em></span>
+                <button type="button" class="link-btn hidden" id="btnClearRefs">清空</button>
+              </div>
+              <div class="ref-zone" id="refZone">
+                <button type="button" class="ref-drop" id="refDrop">
+                  <span class="ref-drop-ic" id="refDropIcon"></span>
+                  <span class="ref-drop-text">点击上传 / 拖拽 / 粘贴图片</span>
+                </button>
+                <div class="ref-list" id="refList"></div>
+              </div>
+              <p class="field-tip" id="refTip"></p>
+              <input type="file" id="refFileInput" accept="image/*" multiple hidden />
+            </div>
+
+            <div class="field">
+              <div class="field-label">
+                <span>提示词</span>
+                <span class="field-actions">
+                  <button type="button" class="chip-btn" id="btnDescribeRef" title="上传参考图后，可用视觉模型反推提示词">反推提示词</button>
+                  <button type="button" class="chip-btn" id="btnClearPrompt">清空</button>
+                </span>
+              </div>
+              <textarea id="promptInput" class="textarea" rows="5" maxlength="2000" placeholder="描述你想要的画面：主体、场景、构图、光线、风格……&#10;（Ctrl + Enter 开始创作）"></textarea>
+              <div class="field-foot"><span id="promptCount">0 / 2000</span><span class="field-tip">支持中文 / 英文</span></div>
+            </div>
+
+            <div class="field">
+              <div class="field-label">
+                <span>风格预设</span>
+                <span class="field-hint" id="styleHint">最多选 3 个</span>
+              </div>
+              <div class="style-chips" id="styleChips"></div>
+            </div>
+
+            <div class="field">
+              <div class="field-label">
+                <span>画面比例</span>
+                <span class="field-hint" id="ratioHint"></span>
+              </div>
+              <div class="ratio-grid" id="ratioGrid"></div>
+            </div>
+
+            <div class="field-row">
+              <div class="field grow">
+                <div class="field-label"><span>分辨率</span></div>
+                <div class="seg" id="tierSeg"></div>
+              </div>
+              <div class="field">
+                <div class="field-label"><span>数量</span></div>
+                <div class="seg" id="countSeg"></div>
+              </div>
+            </div>
+
+            <details class="adv" id="advBox">
+              <summary><span>高级选项</span><span class="adv-sub">负面提示词 · 种子 · 智能改写</span></summary>
+              <div class="adv-body">
+                <div class="field">
+                  <div class="field-label">
+                    <span>负面提示词 <em class="opt">不希望出现的内容</em></span>
+                    <button type="button" class="link-btn" id="btnFillNegative">填入常用</button>
+                  </div>
+                  <textarea id="negPrompt" class="textarea" rows="2" maxlength="1000" placeholder="例如：模糊，畸形，多余的手指，水印……"></textarea>
+                  <p class="field-tip" id="negTip"></p>
+                </div>
+                <div class="field-row">
+                  <div class="field grow">
+                    <div class="field-label"><span>随机种子 <em class="opt">留空随机</em></span></div>
+                    <input type="number" id="seedInput" class="input" placeholder="随机" min="0" max="2147483647" />
+                  </div>
+                  <div class="field grow">
+                    <label class="check">
+                      <input type="checkbox" id="chkPromptExtend" checked />
+                      <span>提示词智能改写</span>
+                    </label>
+                    <p class="field-tip">Qwen / 万相 2.6 等平台支持，短提示词效果更好</p>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div class="panel-foot">
+            <div class="gen-row">
+              <button type="button" class="btn-primary" id="btnGenerate"></button>
+              <button type="button" class="btn-stop hidden" id="btnCancelQueue" title="取消剩余任务">取消</button>
+            </div>
+            <div class="gen-sub">
+              <span id="genSummary"></span>
+              <span class="kbd-hint">Ctrl + Enter</span>
+            </div>
+          </div>
+        </aside>
+
+        <section class="stage" id="stage">
+          <div class="stage-main" id="stageMain"></div>
+          <div class="filmstrip-wrap" id="filmstripWrap">
+            <div class="filmstrip-head">
+              <span class="filmstrip-title">本次创作</span>
+              <button type="button" class="link-btn" id="btnClearSession">清空本次</button>
+            </div>
+            <div class="filmstrip" id="filmstrip"></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ============================ 画廊 ============================ -->
+      <section class="view" id="view-gallery">
+        <div class="page-root" id="galleryRoot"></div>
+      </section>
+
+      <!-- ============================ 模板库 ============================ -->
+      <section class="view" id="view-templates">
+        <div class="page-root" id="templatesRoot"></div>
+      </section>
+
+      <!-- ============================ 额度中心 ============================ -->
+      <section class="view" id="view-quota">
+        <div class="page-root" id="quotaRoot"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-root"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
