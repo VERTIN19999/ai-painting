@@ -93,6 +93,20 @@
 
             <div class="field">
               <div class="field-label">
+                <span>负面提示词 <em class="opt">Negative · 不希望出现的内容</em></span>
+                <button type="button" class="link-btn" id="btnFillNegative">填入常用</button>
+              </div>
+              <textarea id="negPrompt" class="textarea" rows="2" maxlength="1000" placeholder="模糊，畸形，多余的手指，水印，文字……（留空 = 不启用）"></textarea>
+              <div class="neg-chips" id="negChips"></div>
+              <label class="check neg-compat">
+                <input type="checkbox" id="chkNegCompat" checked />
+                <span>兼容模式：不支持原生负面词的平台，自动以「避免出现：…」附到提示词末尾</span>
+              </label>
+              <p class="field-tip" id="negTip"></p>
+            </div>
+
+            <div class="field">
+              <div class="field-label">
                 <span>风格预设</span>
                 <span class="field-hint" id="styleHint">最多选 3 个</span>
               </div>
@@ -119,16 +133,8 @@
             </div>
 
             <details class="adv" id="advBox">
-              <summary><span>高级选项</span><span class="adv-sub">负面提示词 · 种子 · 智能改写</span></summary>
+              <summary><span>高级选项</span><span class="adv-sub">随机种子 · 提示词智能改写</span></summary>
               <div class="adv-body">
-                <div class="field">
-                  <div class="field-label">
-                    <span>负面提示词 <em class="opt">不希望出现的内容</em></span>
-                    <button type="button" class="link-btn" id="btnFillNegative">填入常用</button>
-                  </div>
-                  <textarea id="negPrompt" class="textarea" rows="2" maxlength="1000" placeholder="例如：模糊，畸形，多余的手指，水印……"></textarea>
-                  <p class="field-tip" id="negTip"></p>
-                </div>
                 <div class="field-row">
                   <div class="field grow">
                     <div class="field-label"><span>随机种子 <em class="opt">留空随机</em></span></div>

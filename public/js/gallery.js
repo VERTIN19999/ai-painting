@@ -206,7 +206,8 @@ export function openLightbox(item, ctx) {
         <div class="lb-prompt-box">${escapeHtml(it.fullPrompt || it.prompt || '（无）')}</div>
         ${it.styles?.length ? `<div class="tpl-card-meta" style="margin-top:8px">${it.styles.map((s) => `<span class="meta-tag">风格 · ${escapeHtml(s.name)}</span>`).join('')}</div>` : ''}
       </div>
-      ${it.negativePrompt ? `<div><div class="lb-section-label"><span>负面提示词</span></div><div class="lb-prompt-box" style="max-height:90px">${escapeHtml(it.negativePrompt)}</div></div>` : ''}
+      ${it.revisedPrompt && it.revisedPrompt.trim() && it.revisedPrompt.trim() !== String(it.fullPrompt || it.prompt || '').trim() ? `<div><div class="lb-section-label"><span>模型改写后的提示词</span><span>REVISED BY MODEL</span></div><div class="lb-prompt-box dim">${escapeHtml(it.revisedPrompt)}</div></div>` : ''}
+      ${it.negativePrompt ? `<div><div class="lb-section-label"><span>负面提示词</span><span>${it.negativeMode === 'native' ? 'NATIVE 参数' : it.negativeMode === 'compat' ? '已附到提示词末尾' : it.negativeMode === 'ignored' ? '未生效' : ''}</span></div><div class="lb-prompt-box" style="max-height:90px">${escapeHtml(it.negativePrompt)}</div></div>` : ''}
       <dl class="meta-grid">${meta.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>
       <div class="lb-actions">
         <button type="button" class="btn-ghost" data-act="download">${icon('download', 15)} 下载</button>

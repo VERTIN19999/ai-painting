@@ -29,13 +29,30 @@ import {
   getUsageSummary,
   getBalanceCache,
 } from './lib/store.js';
-import { runGeneration, describeImage, buildFinalPrompt, ProviderError } from './lib/providers.js';
+import { runGeneration, describeImage, buildFinalPrompt, applyNegativeCompat, ProviderError } from './lib/providers.js';
 import { refreshBalances } from './lib/balance.js';
 import { sniffMime, probeSize, extForMime } from './lib/image.js';
 
 const PORT_START = Number(process.env.PORT || 8787);
 const HOST = '127.0.0.1';
 const MAX_BODY = 160 * 1024 * 1024;
+const SERVER_INFO_FILE = path.join(DATA_DIR, 'server.json');
+
+function writeServerInfo(port) {
+  try {
+    fs.writeFileSync(SERVER_INFO_FILE, JSON.stringify({ pid: process.pid, port, url: `http://${HOST}:${port}`, startedAt: new Date().toISOString() }));
+  } catch { /* ignore */ }
+}
+
+function cleanupServerInfo() {
+  try {
+    const info = JSON.parse(fs.readFileSync(SERVER_INFO_FILE, 'utf8'));
+    if (info.pid === process.pid) fs.unlinkSync(SERVER_INFO_FILE);
+  } catch { /* ignore */ }
+}
+process.on('exit', cleanupServerInfo);
+process.on('SIGINT', () => { cleanupServerInfo(); process.exit(0); });
+process.on('SIGTERM', () => { cleanupServerInfo(); process.exit(0); });
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -126,13 +143,23 @@ async function handleGenerate(body) {
   if (mode === 'inpaint' && !userPrompt) throw new HttpError(400, '请填写局部重绘的修改要求');
   if (mode === 'inpaint' && !(Array.isArray(body.images) && body.images.length)) throw new HttpError(400, '局部重绘缺少原图');
 
-  const finalPrompt = mode === 'inpaint' ? userPrompt : buildFinalPrompt(userPrompt, styles.map((s) => s.fragment));
+  const basePrompt = mode === 'inpaint' ? userPrompt : buildFinalPrompt(userPrompt, styles.map((s) => s.fragment));
+  const negativePrompt = String(body.negativePrompt || '').trim();
+  // 有原生 negative_prompt 的模型直接走参数；其余平台按勾选的「兼容模式」附到提示词末尾
+  const negApplied = applyNegativeCompat({
+    provider: providerId,
+    model,
+    prompt: basePrompt,
+    negativePrompt,
+    negativeCompat: body.negativeCompat !== false,
+  });
+  const finalPrompt = negApplied.prompt;
   const creds = getProviderCreds(providerId);
   const params = {
     model,
     prompt: finalPrompt,
     userPrompt,
-    negativePrompt: String(body.negativePrompt || '').trim(),
+    negativePrompt,
     ratio: body.ratio || '1:1',
     tier: body.tier || '2K',
     mode,
@@ -163,7 +190,9 @@ async function handleGenerate(body) {
       mime: stored.mime,
       prompt: userPrompt,
       fullPrompt: finalPrompt,
+      revisedPrompt: result.meta?.revisedPrompt || null,
       negativePrompt: params.negativePrompt,
+      negativeMode: negApplied.mode,
       styles: styles.map((s) => ({ id: s.id, name: s.name })),
       provider: providerId,
       model,
@@ -194,6 +223,7 @@ async function handleGenerate(body) {
       size: result.meta?.size || null,
       revisedPrompt: result.meta?.revisedPrompt || null,
       text: result.meta?.text || null,
+      notice: result.meta?.notice || null,
     },
   };
 }
@@ -234,7 +264,17 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/health' && method === 'GET') {
-    return sendJson(res, 200, { ok: true, app: 'huajing', version: '1.1.0', time: new Date().toISOString() });
+    return sendJson(res, 200, { ok: true, app: 'huajing', version: '1.2.0', time: new Date().toISOString() });
+  }
+
+  if (pathname === '/api/shutdown' && method === 'POST') {
+    sendJson(res, 200, { ok: true });
+    // 等响应发送完再退出后台服务（由「退出画境」按钮触发）
+    setTimeout(() => {
+      cleanupServerInfo();
+      process.exit(0);
+    }, 250);
+    return;
   }
 
   if (pathname === '/api/config') {
@@ -420,6 +460,7 @@ const server = http.createServer(async (req, res) => {
         message: err?.message || '服务器内部错误',
         status: err?.status || status,
         code: err?.code || '',
+        hint: err?.hint || '',
         ...(err instanceof ProviderError && err.raw ? { raw: typeof err.raw === 'string' ? err.raw.slice(0, 600) : err.raw } : {}),
       },
     };
@@ -436,7 +477,8 @@ function openBrowser(url) {
   if (process.argv.includes('--no-open') || process.env.NO_OPEN) return;
   try {
     if (process.platform === 'win32') {
-      spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
+      // windowsHide：后台隐藏运行时打开浏览器也不闪黑窗
+      spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     } else if (process.platform === 'darwin') {
       spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
     } else {
@@ -456,11 +498,12 @@ function listenWithFallback(port, attemptsLeft = 20) {
   });
   server.listen(port, HOST, () => {
     const url = `http://${HOST}:${port}`;
+    writeServerInfo(port);
     console.log('');
     console.log('  ✦ 画境 · AI 绘画工坊');
     console.log(`  ➜ 本地地址：${url}`);
     console.log(`  ➜ 数据目录：${DATA_DIR}`);
-    console.log('  ➜ 关闭此窗口即可退出应用');
+    console.log('  ➜ 退出方式：应用内「设置 → 退出画境」，或双击 停止.bat');
     console.log('');
     openBrowser(url);
   });

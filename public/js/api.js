@@ -50,6 +50,8 @@ export const api = {
   saveTemplate: (payload) => request('/api/templates', { method: 'POST', body: payload }),
   deleteTemplate: (id) => request(`/api/templates/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
+  shutdown: () => request('/api/shutdown', { method: 'POST', body: {} }),
+
   balances: () => request('/api/balances'),
   refreshBalances: (ids) => request('/api/balances/refresh', { method: 'POST', body: ids ? { ids } : {} }),
   usage: () => request('/api/usage'),

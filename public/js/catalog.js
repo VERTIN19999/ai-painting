@@ -26,6 +26,28 @@ export const TIER_AREA = {
 export const DEFAULT_NEGATIVE =
   '低分辨率，低画质，模糊，噪点，过曝，畸变，肢体畸形，多余的手指，错误的手部结构，五官扭曲，画面过饱和，水印，文字，签名，边框';
 
+// 负面提示词快捷片段（点一下追加到负面提示词，再点一下移除）
+export const NEGATIVE_PRESETS = [
+  { id: 'quality', label: '低画质', text: '低分辨率，低画质，模糊，噪点' },
+  { id: 'hand', label: '手部畸形', text: '多余的手指，错误的手部结构，肢体畸形' },
+  { id: 'face', label: '五官崩坏', text: '五官扭曲，面部不对称' },
+  { id: 'text', label: '文字水印', text: '水印，文字，签名，边框' },
+  { id: 'over', label: '过曝/AI感', text: '过曝，过饱和，塑料感，AI感' },
+];
+
+// 哪些平台 / 模型原生支持 negative_prompt 参数（其余平台需要「兼容模式」附到提示词末尾）
+export function supportsNativeNegative(provider, model) {
+  if (provider !== 'dashscope') return false;
+  const m = String(model || '');
+  return (
+    /^qwen-image-3/i.test(m) ||
+    /^qwen-image-2\.0/i.test(m) ||
+    /^qwen-image-plus/i.test(m) ||
+    /^qwen-image$/i.test(m) ||
+    /^wan2\.6/i.test(m)
+  );
+}
+
 export const PROVIDERS = [
   {
     id: 'ark',
@@ -38,7 +60,7 @@ export const PROVIDERS = [
     docsLabel: '火山方舟控制台 → API Key',
     defaults: {
       baseURL: 'https://ark.cn-beijing.volces.com/api/v3',
-      visionModel: 'doubao-seed-1-6-vision-250815',
+      visionModel: 'doubao-seed-2-1-turbo-260628',
     },
     billing: { type: 'aksk', label: '火山引擎 AK/SK', note: '使用火山引擎费用中心只读接口查询云账户可用余额' },
     intro: '字节跳动 Seedream 系列，中文提示词理解出色，支持多参考图与图像编辑。',
@@ -128,13 +150,10 @@ export const PROVIDER_MAP = Object.fromEntries(PROVIDERS.map((p) => [p.id, p]));
 // 模型目录：tiers 可选分辨率档位；modes 支持的模式；maxRefs 最多参考图；supportsNegative 正向/反向提示词
 export const MODELS = {
   ark: [
-    { id: 'doubao-seedream-5-5-261028', name: 'Seedream 5.5', badge: '最新旗舰', desc: '多轮编辑一致性 · 原生透明底 · 高精细', tiers: ['1K', '1.5K', '2K'], modes: ['t2i', 'i2i'], maxRefs: 10 },
+    { id: 'doubao-seedream-5-5-261028', name: 'Seedream 5.5', badge: '最新旗舰', desc: '多轮编辑一致性 · 原生透明底 · 高精细（需在方舟控制台开通）', tiers: ['1K', '1.5K', '2K'], modes: ['t2i', 'i2i'], maxRefs: 10 },
     { id: 'doubao-seedream-5-0-pro-260628', name: 'Seedream 5.0 Pro', desc: '旗舰画质 · 单图生成', tiers: ['1K', '1.5K', '2K'], modes: ['t2i', 'i2i'], maxRefs: 10 },
-    { id: 'doubao-seedream-5-0-flash-260915', name: 'Seedream 5.0 Flash', desc: '高质量 · 生成更快', tiers: ['1K', '1.5K', '2K'], modes: ['t2i', 'i2i'], maxRefs: 10 },
-    { id: 'doubao-seedream-5-0-260128', name: 'Seedream 5.0 Lite', desc: '轻量快速', tiers: ['1K', '2K'], modes: ['t2i', 'i2i'], maxRefs: 10 },
-    { id: 'doubao-seedream-4-5-251128', name: 'Seedream 4.5', desc: '高性价比 · 支持高分辨率', tiers: ['1K', '2K', '4K'], modes: ['t2i', 'i2i'], maxRefs: 14 },
-    { id: 'doubao-seedream-4-0-260415', name: 'Seedream 4.0', desc: '支持组图 · 最高 4K 输出', tiers: ['1K', '2K', '4K'], modes: ['t2i', 'i2i'], maxRefs: 14 },
-    { id: 'doubao-seedream-3-0-t2i-250415', name: 'Seedream 3.0', desc: '经典文生图模型', tiers: ['1K', '2K'], modes: ['t2i'], maxRefs: 0 },
+    { id: 'doubao-seedream-5-0-flash-260915', name: 'Seedream 5.0 Flash', desc: '高质量 · 生成更快（需开通）', tiers: ['1K', '1.5K', '2K'], modes: ['t2i', 'i2i'], maxRefs: 10 },
+    { id: 'doubao-seedream-4-0-20260415', name: 'Seedream 4.0', desc: '支持组图 · 最高 4K 输出（需开通）', tiers: ['1K', '2K', '4K'], modes: ['t2i', 'i2i'], maxRefs: 14 },
     { id: '__custom__', name: '自定义模型 / 接入点…', desc: '手动填写 Model ID 或 Endpoint ID（ep-...）', custom: true, tiers: ['1K', '1.5K', '2K', '4K'], modes: ['t2i', 'i2i'], maxRefs: 10 },
   ],
   dashscope: [

@@ -24,7 +24,7 @@ function money(n, currency) {
 function statusMeta(r) {
   if (!r) return { text: '尚未查询', cls: 'muted' };
   switch (r.status) {
-    case 'ok': return { text: r.unlimited ? '不限额度' : r.supported === false ? '已连接' : '余额已同步', cls: 'ok' };
+    case 'ok': return r.stale ? { text: '显示上次结果', cls: 'warn' } : { text: r.unlimited ? '不限额度' : r.supported === false ? '已连接' : '余额已同步', cls: 'ok' };
     case 'unsupported': return { text: '不支持自动查询', cls: 'warn' };
     case 'need_credentials': return { text: r.label || '待配置凭据', cls: 'warn' };
     case 'unconfigured': return { text: '未配置 Key', cls: 'muted' };

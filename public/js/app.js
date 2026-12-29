@@ -9,6 +9,8 @@ import {
   STYLE_MAP,
   SAMPLE_PROMPTS,
   DEFAULT_NEGATIVE,
+  NEGATIVE_PRESETS,
+  supportsNativeNegative,
   MAX_STYLES,
   MAX_COUNT,
   modelCapabilities,
@@ -53,6 +55,7 @@ const state = {
   refs: [],
   prompt: '',
   negativePrompt: '',
+  negativeCompat: true,
   seed: '',
   promptExtend: true,
   view: 'studio',
@@ -111,6 +114,7 @@ function persistStudio() {
         styles: state.styles,
         prompt: state.prompt,
         negativePrompt: state.negativePrompt,
+        negativeCompat: state.negativeCompat,
         seed: state.seed,
         promptExtend: state.promptExtend,
       }),
@@ -169,6 +173,7 @@ function restoreStudio() {
   state.styles = Array.isArray(saved.styles) ? saved.styles.filter((id) => STYLE_MAP[id]).slice(0, MAX_STYLES) : [];
   state.prompt = typeof saved.prompt === 'string' ? saved.prompt : '';
   state.negativePrompt = typeof saved.negativePrompt === 'string' ? saved.negativePrompt : '';
+  state.negativeCompat = saved.negativeCompat !== false;
   state.seed = saved.seed ?? '';
   state.promptExtend = saved.promptExtend !== false;
 }
@@ -180,8 +185,10 @@ function syncAllUIFromState() {
   $('#inpCustomModel').classList.toggle('hidden', state.model !== '__custom__');
   $('#promptInput').value = state.prompt;
   $('#negPrompt').value = state.negativePrompt;
+  $('#chkNegCompat').checked = state.negativeCompat;
   $('#seedInput').value = state.seed;
   $('#chkPromptExtend').checked = state.promptExtend;
+  renderNegChips();
   renderStyleChips();
   renderRatioGrid();
   renderCountSeg();
@@ -189,6 +196,15 @@ function syncAllUIFromState() {
   updatePromptCount();
   updateProviderStatus();
   persistStudio();
+}
+
+function renderNegChips() {
+  const wrap = $('#negChips');
+  if (!wrap) return;
+  const cur = state.negativePrompt || '';
+  wrap.innerHTML = NEGATIVE_PRESETS.map(
+    (p) => `<button type="button" class="neg-chip ${cur.includes(p.text) ? 'active' : ''}" data-neg="${p.id}" title="点击追加到负面提示词，再点一次移除">${escapeHtml(p.label)}</button>`,
+  ).join('');
 }
 
 function renderStyleChips() {
@@ -290,15 +306,30 @@ function syncModelUI() {
   refTip.classList.toggle('warn', !canI2i && state.refs.length > 0);
 
   // 负面提示词说明
-  const negTip = $('#negTip');
-  if (provider === 'mock') negTip.textContent = '演示模式不使用负面提示词';
-  else if (provider === 'ark') negTip.textContent = 'Seedream 系列没有单独的负面提示词参数，填写后仅随作品记录，不会随请求发送';
-  else if (provider === 'gemini') negTip.textContent = 'Gemini 原生接口没有负面提示词参数，建议把不希望出现的内容写进正向提示词';
-  else if (provider === 'minimax') negTip.textContent = 'MiniMax 接口没有负面提示词参数，填写后仅随作品记录，不会随请求发送';
-  else if (provider === 'openai') negTip.textContent = 'OpenAI 兼容接口通常不接受负面提示词，填写后仅随作品记录，不会随请求发送';
-  else negTip.textContent = '阿里百炼仅部分模型支持负面提示词（Qwen-Image 3.0 / 2.0、万相 2.6 等），其余模型会自动忽略';
+  updateNegTip();
 
   updateSummary();
+}
+
+function updateNegTip() {
+  const negTip = $('#negTip');
+  if (!negTip) return;
+  const provider = state.provider;
+  const effModel = effectiveModel();
+  const negFilled = Boolean(state.negativePrompt.trim());
+  if (provider === 'mock') {
+    negTip.textContent = '演示模式不使用负面提示词';
+    negTip.classList.remove('warn');
+  } else if (supportsNativeNegative(provider, effModel)) {
+    negTip.textContent = `当前模型原生支持负面提示词：会作为 negative_prompt 参数随请求发送${negFilled ? '' : '（还没填写）'}`;
+    negTip.classList.remove('warn');
+  } else if (state.negativeCompat) {
+    negTip.textContent = `当前模型没有原生负面提示词参数：已开启兼容模式，填写后会自动以「避免出现：…」附到提示词末尾生效${negFilled ? '' : '（还没填写）'}`;
+    negTip.classList.remove('warn');
+  } else {
+    negTip.textContent = '当前模型没有原生负面提示词参数，兼容模式已关闭：负面词只会随作品记录，不影响出图';
+    negTip.classList.toggle('warn', negFilled);
+  }
 }
 
 function updateSummary() {
@@ -432,7 +463,8 @@ async function describeFromRef() {
     setPrompt(text);
     toast('已填入反推的提示词', 'success');
   } catch (err) {
-    toast(`反推失败：${err.message || err}`, 'error', 5200);
+    const hint = err?.info?.hint;
+    toast(hint ? `反推失败：${hint}` : `反推失败：${err.message || err}`, 'error', hint ? 9000 : 5200);
   } finally {
     btn.classList.remove('busy');
     btn.textContent = '反推提示词';
@@ -454,7 +486,7 @@ function switchToDemo() {
 /* ================================================================== */
 
 function makeTask(payload) {
-  return { id: uid('task'), status: 'queued', payload, startedAt: null, durationMs: null, results: null, meta: null, error: null, controller: null, cancelled: false };
+  return { id: uid('task'), status: 'queued', payload, startedAt: null, durationMs: null, results: null, meta: null, error: null, hint: '', controller: null, cancelled: false };
 }
 
 function validateBeforeGenerate() {
@@ -492,6 +524,7 @@ function validateBeforeGenerate() {
     mode: state.refs.length ? 'img2img' : 't2i',
     userPrompt: state.prompt.trim(),
     negativePrompt: state.negativePrompt.trim(),
+    negativeCompat: state.negativeCompat,
     styles: [...state.styles],
     ratio: state.ratio,
     tier: state.tier,
@@ -542,7 +575,9 @@ function runTask(task) {
       task.status = 'done';
       task.results = res.images || [];
       task.meta = res.meta || {};
+      task.hint = '';
       task.durationMs = res.meta?.durationMs ?? Date.now() - task.startedAt;
+      if (res.meta?.notice) toast(res.meta.notice, 'info', 5200);
       for (const it of task.results) {
         if (!state.gallery.some((g) => g.id === it.id)) state.gallery.unshift(it);
       }
@@ -556,6 +591,7 @@ function runTask(task) {
       } else {
         task.status = 'error';
         task.error = err?.message || '生成失败';
+        task.hint = err?.info?.hint || '';
       }
     })
     .finally(() => {
@@ -590,6 +626,7 @@ function cancelQueue() {
 function retryTask(task) {
   task.status = 'queued';
   task.error = null;
+  task.hint = '';
   task.cancelled = false;
   task.results = null;
   task.startedAt = null;
@@ -688,6 +725,7 @@ function errorHtml(task) {
     <h3>这次没有画出来</h3>
     <p class="muted">${escapeHtml(modelTxt)} · 任务失败，下面是接口返回的错误信息：</p>
     <div class="error-box">${escapeHtml(task.error || '未知错误')}</div>
+    ${task.hint ? `<div class="error-hint">${icon('info', 15)}<span>${escapeHtml(task.hint)}</span></div>` : ''}
     <div style="display:flex;gap:8px;margin-top:4px">
       <button type="button" class="btn-ghost" data-action="retry" data-task="${task.id}">${icon('refresh', 15)} 重试</button>
       <button type="button" class="btn-ghost" data-action="open-settings">${icon('settings', 15)} 检查设置</button>
@@ -724,6 +762,7 @@ function resultHtml(task, item) {
     <div class="result-info">
       <p class="result-prompt" data-action="zoom" data-task="${task.id}" title="${escapeHtml(item.fullPrompt || item.prompt || '')}">${escapeHtml(item.prompt || '（无提示词）')}</p>
       <div class="result-meta">${escapeHtml(metaParts.join(' · '))}</div>
+      ${item.revisedPrompt && item.revisedPrompt.trim() && item.revisedPrompt.trim() !== String(item.fullPrompt || item.prompt || '').trim() ? `<details class="revised-box"><summary>查看模型改写后的提示词</summary><p>${escapeHtml(item.revisedPrompt)}</p></details>` : ''}
     </div>
     <div class="result-actions">
       <button type="button" class="act-btn primary" data-action="download" data-task="${task.id}">${icon('download', 15)}<span>下载</span></button>
@@ -893,7 +932,8 @@ async function describeItem(item) {
     toast('已把反推的提示词填入创作台', 'success');
     return text;
   } catch (err) {
-    toast(`反推失败：${err.message || err}`, 'error', 5500);
+    const hint = err?.info?.hint;
+    toast(hint ? `反推失败：${hint}` : `反推失败：${err.message || err}`, 'error', hint ? 9000 : 5500);
     return null;
   }
 }
@@ -1135,7 +1175,10 @@ function openSettings(initialProvider = null, focus = null) {
           </button>`;
         })
         .join('') +
-      `<div style="margin-top:auto;padding:12px 10px 2px"><p class="tip" style="font-size:11.5px;color:var(--text-faint);line-height:1.7;margin:0">API Key 与余额查询凭据只保存在本机 <code>data/config.json</code>，不会上传到除对应平台以外的任何地方。</p></div>`;
+      `<div style="margin-top:auto;padding:12px 8px 2px">
+        <button type="button" class="btn-ghost sm" id="btnShutdownApp" style="width:100%;justify-content:center" title="关闭后台服务">${icon('close', 12)} 退出画境（关闭后台服务）</button>
+        <p class="tip" style="font-size:11.5px;color:var(--text-faint);line-height:1.7;margin:10px 2px 0">API Key 与余额查询凭据只保存在本机 <code>data/config.json</code>，不会上传到除对应平台以外的任何地方。</p>
+      </div>`;
   }
 
   function formHtml(p, c) {
@@ -1183,7 +1226,7 @@ function openSettings(initialProvider = null, focus = null) {
         <input type="text" class="input" id="inpVisionModel" value="${escapeHtml(c.visionModel || '')}" spellcheck="false" />
         <p class="tip">上传图片或查看作品时，让这个视觉模型把图片反写成绘画提示词${
           p.id === 'ark'
-            ? '（默认 doubao-seed-1-6-vision-250815）'
+            ? '（默认 doubao-seed-2-1-turbo-260628；旧版 doubao-seed-1-6-vision-250815 已下线）'
             : p.id === 'dashscope'
               ? '（默认 qwen3-vl-plus）'
               : p.id === 'minimax'
@@ -1358,6 +1401,24 @@ function openSettings(initialProvider = null, focus = null) {
   renderNav();
   renderBody();
 
+  // 退出画境：关闭后台服务
+  const shutdownBtn = nav.querySelector('#btnShutdownApp');
+  if (shutdownBtn) {
+    shutdownBtn.onclick = async () => {
+      const ok = await confirmDialog({
+        title: '退出画境？',
+        message: '将关闭后台服务（网页将无法继续生成图片）。之后双击「启动.bat」可重新启动。',
+        okText: '退出应用',
+        cancelText: '取消',
+        danger: true,
+      });
+      if (!ok) return;
+      try { await api.shutdown(); } catch { /* 服务可能已退出 */ }
+      close();
+      showShutdownScreen();
+    };
+  }
+
   // 从「额度中心 → 去填余额凭据」进来时，自动滚到余额凭据区域并高亮提示
   if (focus === 'billing') {
     setTimeout(() => {
@@ -1375,6 +1436,25 @@ function openSettings(initialProvider = null, focus = null) {
       anchor?.focus({ preventScroll: true });
     }, 80);
   }
+}
+
+function showShutdownScreen() {
+  const div = document.createElement('div');
+  div.className = 'shutdown-screen';
+  div.innerHTML = `<div class="shutdown-card">
+    <div class="hero-kicker">HUAJING <span>/</span> STOPPED</div>
+    <h2>画境已退出</h2>
+    <p id="shutdownMsg">后台服务已关闭，可以直接关掉这个标签页。<br/>下次双击 <code>启动.bat</code> 即可重新启动（不会再弹黑窗口，会自动打开浏览器）。</p>
+    <button type="button" class="btn-save" id="shutdownCloseBtn">关闭本页</button>
+  </div>`;
+  document.body.appendChild(div);
+  div.querySelector('#shutdownCloseBtn').onclick = () => {
+    window.close();
+    setTimeout(() => {
+      const msg = div.querySelector('#shutdownMsg');
+      if (msg) msg.innerHTML = '后台服务已关闭。如果浏览器没有自动关掉页面，手动关闭这个标签页即可。';
+    }, 300);
+  };
 }
 
 /* ================================================================== */
@@ -1582,14 +1662,41 @@ function bindEvents() {
     persistStudio();
   });
 
-  // 高级
+  // 负面提示词板块
   $('#negPrompt').addEventListener('input', (e) => {
     state.negativePrompt = e.target.value;
+    renderNegChips();
+    updateNegTip();
+    persistStudio();
+  });
+  $('#negChips').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-neg]');
+    if (!chip) return;
+    const preset = NEGATIVE_PRESETS.find((p) => p.id === chip.dataset.neg);
+    if (!preset) return;
+    let text = state.negativePrompt || '';
+    if (text.includes(preset.text)) {
+      text = text.replace(preset.text, '');
+      text = text.replace(/^[，,、\s]+/, '').replace(/[，,、\s]+$/, '').replace(/[，,]{2,}/g, '，');
+    } else {
+      text = text.trim() ? `${text.replace(/[，,、\s]+$/, '')}，${preset.text}` : preset.text;
+    }
+    state.negativePrompt = text;
+    $('#negPrompt').value = text;
+    renderNegChips();
+    updateNegTip();
+    persistStudio();
+  });
+  $('#chkNegCompat').addEventListener('change', (e) => {
+    state.negativeCompat = e.target.checked;
+    updateNegTip();
     persistStudio();
   });
   $('#btnFillNegative').addEventListener('click', () => {
     state.negativePrompt = DEFAULT_NEGATIVE;
     $('#negPrompt').value = DEFAULT_NEGATIVE;
+    renderNegChips();
+    updateNegTip();
     persistStudio();
     toast('已填入常用负面提示词', 'success', 1800);
   });
