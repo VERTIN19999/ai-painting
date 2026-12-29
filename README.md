@@ -15,7 +15,7 @@
 
 ## 下载
 
-- **普通用户**：到 [Releases](https://github.com/VERTIN19999/ai-painting/releases/latest) 下载 `HuaJing-AI-Painting-v1.2.0.zip`，解压后双击 `启动.bat` 即可（需要 Node.js 20+，项目零依赖，无需 `npm install`）。
+- **普通用户**：到 [Releases](https://github.com/VERTIN19999/ai-painting/releases/latest) 下载 `HuaJing-AI-Painting-v1.2.1.zip`，解压后双击 `启动.bat` 即可（需要 Node.js 20+，项目零依赖，无需 `npm install`）。
 - **开发者**：在仓库页面点击 **Code → Download ZIP**，或直接 `git clone`。
 
 ## 启动与退出
@@ -112,6 +112,11 @@ ai-painting/
 - **安全**：服务只监听 `127.0.0.1` 并校验 Host，仅本机可访问；`data/config.json` 中保存了 API Key，请勿把它分享给别人或上传到公开仓库。
 
 ## 更新日志
+
+### v1.2.1
+
+- **提示词长度提醒**：输入超过 1000 字（方舟 Seedream 模型超过 300 字）时，字数计数变为黄色并提示「偏长，过长模型容易漏看细节」
+- **未上传参考图防呆**：提示词里写了「以这张图为底 / 原图 / 局部重绘 / 在底图上」等内容但当前没有上传参考图时，点击生成会先弹窗确认，避免误按文生图重画、丢失原图角色
 
 ### v1.2.0
 

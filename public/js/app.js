@@ -308,6 +308,7 @@ function syncModelUI() {
   // 负面提示词说明
   updateNegTip();
 
+  updatePromptCount();
   updateSummary();
 }
 
@@ -341,7 +342,20 @@ function updateSummary() {
 }
 
 function updatePromptCount() {
-  $('#promptCount').textContent = `${($('#promptInput')?.value || '').length} / 2000`;
+  const len = ($('#promptInput')?.value || '').length;
+  const el = $('#promptCount');
+  if (!el) return;
+  let text = `${len} / 2000`;
+  let warn = false;
+  if (state.provider === 'ark' && len > 300) {
+    text = `${len} / 2000 · 偏长（Seedream 建议 ≤300 字，过长容易忽略细节）`;
+    warn = true;
+  } else if (len > 1000) {
+    text = `${len} / 2000 · 偏长，过长模型容易漏看细节`;
+    warn = true;
+  }
+  el.textContent = text;
+  el.classList.toggle('warn', warn);
 }
 
 function setPrompt(text) {
@@ -534,7 +548,17 @@ function validateBeforeGenerate() {
   };
 }
 
-function startGeneration() {
+async function startGeneration() {
+  // 防呆：提示词提到「底图 / 原图 / 局部重绘」却没有上传参考图 → 模型看不到原图，只会按文字重新画
+  if (!state.refs.length && /(以这[张幅]?(?:插画|图|照片)为底|原图为底|这张插画为底|基于这[张幅]?(?:插画|图|照片)|局部重绘|在原图上|在底图上|以原图)/.test(state.prompt)) {
+    const ok = await confirmDialog({
+      title: '没有上传参考图',
+      message: '你的提示词提到「底图 / 原图 / 局部重绘」，但当前没有上传参考图——模型看不到原图，只会照文字重新画一张，角色会和原图不一样。\n\n建议：返回后把原插画上传到「参考图」（图生图），或在画廊里对原图点「局部重绘」。\n\n要按文生图继续吗？',
+      okText: '按文生图继续',
+      cancelText: '返回上传参考图',
+    });
+    if (!ok) return;
+  }
   const payload = validateBeforeGenerate();
   if (!payload) return;
   const count = Math.max(1, Math.min(MAX_COUNT, Number(state.count) || 1));
