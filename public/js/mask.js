@@ -71,7 +71,8 @@ export async function openMaskEditor(item, ctx) {
       <div class="mask-instr">
         <div class="field">
           <div class="field-label"><span>修改要求</span></div>
-          <textarea id="maskInstruction" class="textarea" rows="2" maxlength="1000" placeholder="描述要把红色区域改成什么，例如：把这里换成一只橘猫 / 给她戴上眼镜 / 背景换成星空…"></textarea>
+          <textarea id="maskInstruction" class="textarea" rows="2" maxlength="1000" placeholder="写清楚要把红色区域改成什么样，例如：把中间少女的两只眼睛向鼻梁靠拢，眼距缩小约五分之一 / 给这里戴上眼镜 / 背景换成星空…"></textarea>
+          <div class="field-hint" style="margin-top:6px;line-height:1.6">请写正向、明确的改动（把 A 改成 B，写清哪个人物、改成什么）；「别这么大 / 不要…」这类否定句模型往往不执行。一次只涂一个人的脸、只改一处，更容易成功。</div>
         </div>
         <div class="field model-pick">
           <div class="field-label"><span>重绘模型 <em class="opt">需支持图像编辑</em></span></div>
