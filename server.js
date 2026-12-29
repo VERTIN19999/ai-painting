@@ -234,7 +234,7 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/health' && method === 'GET') {
-    return sendJson(res, 200, { ok: true, app: 'huajing', version: '1.0.0', time: new Date().toISOString() });
+    return sendJson(res, 200, { ok: true, app: 'huajing', version: '1.1.0', time: new Date().toISOString() });
   }
 
   if (pathname === '/api/config') {

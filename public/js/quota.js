@@ -26,7 +26,7 @@ function statusMeta(r) {
   switch (r.status) {
     case 'ok': return { text: r.unlimited ? '不限额度' : r.supported === false ? '已连接' : '余额已同步', cls: 'ok' };
     case 'unsupported': return { text: '不支持自动查询', cls: 'warn' };
-    case 'need_credentials': return { text: '待配置 AK/SK', cls: 'warn' };
+    case 'need_credentials': return { text: r.label || '待配置凭据', cls: 'warn' };
     case 'unconfigured': return { text: '未配置 Key', cls: 'muted' };
     case 'error': return { text: '查询失败', cls: 'err' };
     default: return { text: '未知状态', cls: 'muted' };
@@ -39,7 +39,7 @@ function quotaBrief(r) {
   if (r.status === 'ok' && r.unlimited) return '不限额度';
   if (r.status === 'ok') return r.label || '正常';
   if (r.status === 'unsupported') return '不支持自动查询';
-  if (r.status === 'need_credentials') return '待配置 AK/SK';
+  if (r.status === 'need_credentials') return r.label || '待配置凭据';
   if (r.status === 'unconfigured') return '未配置 Key';
   if (r.status === 'error') return '查询失败';
   return '—';
@@ -62,11 +62,11 @@ function cardHtml(p, results, config) {
   } else if (r.status === 'unsupported') {
     big = `<span class="quota-big plain">无公开余额接口</span>`;
   } else if (r.status === 'need_credentials') {
-    big = `<span class="quota-big plain">待配置 AK/SK</span>`;
+    big = `<span class="quota-big plain">${escapeHtml(r.label || '待配置凭据')}</span>`;
   } else if (r.status === 'unconfigured') {
     big = `<span class="quota-big plain">未配置 API Key</span>`;
   } else if (r.status === 'error') {
-    big = `<span class="quota-big plain" style="color:#fca5a5">查询失败</span>`;
+    big = `<span class="quota-big plain" style="color:var(--err)">查询失败</span>`;
   } else {
     big = `<span class="quota-big plain">—</span>`;
   }
@@ -86,7 +86,7 @@ function cardHtml(p, results, config) {
     <div class="quota-foot">
       <span class="quota-time">${r?.checkedAt ? `更新于 ${escapeHtml(timeAgo(r.checkedAt))}${r.source ? ` · ${escapeHtml(r.source)}` : ''}` : '尚未查询'}</span>
       <span class="quota-foot-actions">
-        ${showConfigBtn && canConfigure ? `<button type="button" class="btn-ghost sm" data-act="open-settings" data-id="${p.id}">${icon('settings', 13)} 配置</button>` : ''}
+        ${showConfigBtn && canConfigure ? `<button type="button" class="btn-ghost sm" data-act="open-settings" data-id="${p.id}" data-focus="${r?.status === 'need_credentials' ? 'billing' : ''}">${icon('settings', 13)} ${r?.status === 'need_credentials' ? '去填余额凭据' : '配置'}</button>` : ''}
         ${p.id !== 'mock' ? `<button type="button" class="btn-ghost sm" data-act="refresh-one" data-id="${p.id}" ${refreshing ? 'disabled' : ''}>${icon('refresh', 13)} 刷新</button>` : ''}
       </span>
     </div>
@@ -147,8 +147,9 @@ function render() {
   root.innerHTML = `
     <div class="page-head">
       <div>
+        <div class="page-kicker">QUOTA &amp; USAGE <span>/ 额度中心</span></div>
         <h1 class="page-title">额度中心<small>平台余额 × 模型用量</small></h1>
-        <p class="page-desc">各绘画平台的余额与额度规则不同：火山方舟、阿里百炼的 API Key 不能直接查余额，填写云账号只读 AK/SK 后这里会自动同步云账户可用余额；OpenAI 兼容服务会自动探测余额接口；Gemini 没有公开余额接口，仅校验 Key 是否有效。下方同时统计每个模型在本应用内的调用与出图数量。</p>
+        <p class="page-desc">各绘画平台的余额与额度规则不同：火山方舟、阿里百炼的 API Key 不能直接查余额，填写云账号只读 AK/SK 后这里会自动同步云账户可用余额；MiniMax 填写 Admin API Key（管理密钥）后走官方余额接口，订阅 Key（sk-cp-…）则显示 M Plan 周期剩余百分比；OpenAI 兼容服务会自动探测余额接口；Gemini 没有公开余额接口，仅校验 Key 是否有效。下方同时统计每个模型在本应用内的调用与出图数量。</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <button type="button" class="btn-ghost" data-act="refresh-all" ${ui.allRefreshing ? 'disabled' : ''}>
@@ -198,7 +199,7 @@ function render() {
       <p class="quota-note">
         · 用量仅统计在本应用内发起的请求（成功一张记 1 张，失败记 1 次错误），保存在本机 <code>data/usage.json</code>。<br/>
         · 各平台官方并未提供「按模型查看剩余额度 / 免费额度」的公开 API，模型级的精确剩余额度（如免费 token、资源包）请以各平台控制台为准；本页展示的是平台账户余额与本应用用量。<br/>
-        · 余额查询均为只读操作，不会产生费用；火山引擎返回「云账户可用余额」（含信控、不含资源包），阿里云返回「账户可用额度」（不含代金券）。
+        · 余额查询均为只读操作，不会产生费用；火山引擎返回「云账户可用余额」（含信控、不含资源包），阿里云返回「账户可用额度」（不含代金券），MiniMax 返回「按量付费钱包余额」（不含资源包 / M Plan 套餐额度 / 积分）或 M Plan 周期剩余百分比（普通 API Key 调用的非正式余额接口可能随官方调整失效，届时请填写 Admin API Key 或到控制台查看）。
       </p>
     </section>`;
 }
@@ -255,7 +256,7 @@ export function renderQuotaView(root, ctx) {
     const act = btn.dataset.act;
     if (act === 'refresh-all') refresh(null);
     else if (act === 'refresh-one') refresh([btn.dataset.id]);
-    else if (act === 'open-settings') ctx.openSettings(btn.dataset.id);
+    else if (act === 'open-settings') ctx.openSettings(btn.dataset.id, btn.dataset.focus || null);
     else if (act === 'go-studio') ctx.goStudio();
   };
   render();

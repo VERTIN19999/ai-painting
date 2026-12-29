@@ -7,6 +7,7 @@ export function renderTemplatesView(root, state, ctx) {
   root.innerHTML = `
     <div class="page-head">
       <div>
+        <div class="page-kicker">TEMPLATES <span>/ 模板库</span></div>
         <h1 class="page-title">模板库<small>风格预设 × 我的配方</small></h1>
         <p class="page-desc">「风格预设」是一段可复用的画风描述词，点击即可套用到创作台；「我的模板」会完整保存提示词、负面词、比例、分辨率与所选风格，一键还原整套创作配方。</p>
       </div>
@@ -20,9 +21,9 @@ export function renderTemplatesView(root, state, ctx) {
       <div class="style-grid">
         ${STYLE_PRESETS.map((s) => `
           <button type="button" class="style-card" data-style="${s.id}" style="--c:${s.color}" title="套用「${escapeHtml(s.name)}」">
-            <span class="style-apply">套用 →</span>
+            <span class="style-apply">套用 ↗</span>
             <span class="style-card-top">
-              <span class="style-emoji">${s.emoji}</span>
+              <span class="style-swatch"></span>
               <span>
                 <span class="style-name" style="display:block">${escapeHtml(s.name)}</span>
                 <span class="style-desc">${escapeHtml(s.desc)}</span>

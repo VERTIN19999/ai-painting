@@ -60,6 +60,22 @@ export const PROVIDERS = [
     intro: '通义千问 Qwen-Image 与万相系列，中文文字渲染强，图生图 / 图像编辑能力全面。',
   },
   {
+    id: 'minimax',
+    name: 'MiniMax',
+    sub: 'H3 Image · 海螺',
+    color: '#f43f5e',
+    keyEnv: 'MINIMAX_API_KEY',
+    keyPlaceholder: 'MiniMax API Key',
+    docsUrl: 'https://platform.minimax.cn/',
+    docsLabel: 'MiniMax 开放平台控制台',
+    defaults: {
+      baseURL: 'https://api.minimax.cn',
+      visionModel: 'MiniMax-M4',
+    },
+    billing: { type: 'adminKey', label: 'Admin API Key', note: '填写 MiniMax 管理密钥（Admin API Key）后可通过官方 /v1/admin/balance 查询按量付费余额；订阅 Key（sk-cp-…）可查询 M Plan 周期额度百分比' },
+    intro: 'MiniMax H3 Image 系列支持文生图与 1–16 张参考图的图片编辑；同时兼容经典 image-01 文生图模型。',
+  },
+  {
     id: 'gemini',
     name: 'Google Gemini',
     sub: 'Nano Banana',
@@ -132,6 +148,13 @@ export const MODELS = {
     { id: 'wan2.7-image', name: '万相 2.7', desc: '快速版 · 最高 2K', tiers: ['1K', '2K'], modes: ['t2i', 'i2i'], maxRefs: 9 },
     { id: 'wan2.6-t2i', name: '万相 2.6 文生图', desc: '纯文生图', tiers: ['1K'], modes: ['t2i'], maxRefs: 0 },
     { id: '__custom__', name: '自定义模型…', desc: '手动填写模型名', custom: true, tiers: ['1K', '1.5K', '2K'], modes: ['t2i', 'i2i'], maxRefs: 3 },
+  ],
+  minimax: [
+    { id: 'MiniMax-H3-Image-Highspeed', name: 'MiniMax H3 Image Highspeed', badge: '高速', desc: 'H3 图片模型高速版 · 文生图 + 图片编辑（1–16 张参考图）', tiers: ['1K', '2K', '4K'], modes: ['t2i', 'i2i'], maxRefs: 16 },
+    { id: 'MiniMax-H3-Image', name: 'MiniMax H3 Image', badge: '旗舰', desc: '旗舰画质 · 文生图 + 图片编辑（1–16 张参考图）', tiers: ['1K', '2K', '4K'], modes: ['t2i', 'i2i'], maxRefs: 16 },
+    { id: 'image-01', name: 'image-01（经典）', desc: '经典文生图模型 · 仅文生图', tiers: ['1K'], modes: ['t2i'], maxRefs: 0 },
+    { id: 'image-01-live', name: 'image-01-live（经典）', desc: '经典插画风文生图 · 仅文生图', tiers: ['1K'], modes: ['t2i'], maxRefs: 0 },
+    { id: '__custom__', name: '自定义模型…', desc: '手动填写 MiniMax 模型名', custom: true, tiers: ['1K', '2K', '4K'], modes: ['t2i', 'i2i'], maxRefs: 16 },
   ],
   gemini: [
     { id: 'gemini-3-pro-image', name: 'Gemini 3 Pro Image', badge: 'Nano Banana Pro', desc: '复杂构图与多轮编辑旗舰', tiers: ['1K', '2K', '4K'], modes: ['t2i', 'i2i'], maxRefs: 14 },

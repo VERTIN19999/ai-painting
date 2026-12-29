@@ -58,6 +58,7 @@ export function renderGalleryView(root, state, ctx) {
   root.innerHTML = `
     <div class="page-head">
       <div>
+        <div class="page-kicker">GALLERY <span>/ 作品集</span></div>
         <h1 class="page-title">画廊<small id="galCount"></small></h1>
         <p class="page-desc">每一张作品都自动保存在本机 <code>data/images</code> 目录。点击图片查看详情，可下载、以图生图、局部重绘、反推提示词或复用参数。</p>
       </div>
@@ -167,7 +168,7 @@ export function openLightbox(item, ctx) {
       <img id="lbImage" src="" alt="" />
       <button type="button" class="lb-nav prev" id="lbPrev" title="上一张">${icon('arrowLeft')}</button>
       <button type="button" class="lb-nav next" id="lbNext" title="下一张">${icon('arrowRight')}</button>
-      <button type="button" class="modal-close" id="lbClose" style="position:absolute;top:12px;right:12px;background:rgba(12,12,20,.72);z-index:3" title="关闭">${icon('close')}</button>
+      <button type="button" class="modal-close" id="lbClose" style="position:absolute;top:12px;right:12px;background:rgba(14,14,14,.8);border:1px solid #2a2a2a;z-index:3" title="关闭">${icon('close')}</button>
     </div>
     <div class="lb-side" id="lbSide"></div>`;
 

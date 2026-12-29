@@ -194,7 +194,7 @@ function syncAllUIFromState() {
 function renderStyleChips() {
   const wrap = $('#styleChips');
   wrap.innerHTML = STYLE_PRESETS.map(
-    (s) => `<button type="button" class="style-chip ${state.styles.includes(s.id) ? 'active' : ''}" data-style="${s.id}" style="--c:${s.color}" title="${escapeHtml(s.desc)}"><span class="dot"></span>${s.emoji} ${escapeHtml(s.name)}</button>`,
+    (s) => `<button type="button" class="style-chip ${state.styles.includes(s.id) ? 'active' : ''}" data-style="${s.id}" style="--c:${s.color}" title="${escapeHtml(s.desc)}"><span class="dot"></span>${escapeHtml(s.name)}</button>`,
   ).join('');
   $('#styleHint').textContent = state.styles.length ? `已选 ${state.styles.length} / ${MAX_STYLES}` : `最多选 ${MAX_STYLES} 个`;
 }
@@ -294,6 +294,7 @@ function syncModelUI() {
   if (provider === 'mock') negTip.textContent = '演示模式不使用负面提示词';
   else if (provider === 'ark') negTip.textContent = 'Seedream 系列没有单独的负面提示词参数，填写后仅随作品记录，不会随请求发送';
   else if (provider === 'gemini') negTip.textContent = 'Gemini 原生接口没有负面提示词参数，建议把不希望出现的内容写进正向提示词';
+  else if (provider === 'minimax') negTip.textContent = 'MiniMax 接口没有负面提示词参数，填写后仅随作品记录，不会随请求发送';
   else if (provider === 'openai') negTip.textContent = 'OpenAI 兼容接口通常不接受负面提示词，填写后仅随作品记录，不会随请求发送';
   else negTip.textContent = '阿里百炼仅部分模型支持负面提示词（Qwen-Image 3.0 / 2.0、万相 2.6 等），其余模型会自动忽略';
 
@@ -628,7 +629,7 @@ function updateGenButtons() {
   btn.classList.toggle('busy', busy);
   btn.innerHTML = busy
     ? `<span class="spinner"></span><span>正在绘制…</span>`
-    : `${icon('sparkles', 17)}<span>开始创作</span>`;
+    : `${icon('sparkles', 15)}<span>开始创作</span><span class="btn-kbd">Ctrl ↵</span>`;
   $('#btnCancelQueue').classList.toggle('hidden', !busy);
 }
 
@@ -646,14 +647,16 @@ function tickElapsed() {
 
 function emptyStateHtml() {
   return `<div class="stage-empty">
-    <span class="hero-tag">${icon('sparkles', 13)} AI ART ATELIER</span>
+    <div class="hero-kicker">AI IMAGE STUDIO <span>/</span> 001</div>
     <h1 class="hero-title">让想象，落笔成画。</h1>
-    <p class="hero-sub">在左侧写下画面，挑选比例与风格，剩下的交给模型。<br/>支持火山方舟 Seedream、阿里百炼 Qwen-Image · 万相、Gemini 与任意 OpenAI 兼容接口。</p>
+    <p class="hero-sub">写下画面，挑选比例与风格，剩下的交给模型。<br/>Seedream · Qwen-Image · 万相 · MiniMax H3 · Gemini · 任意 OpenAI 兼容接口</p>
     <div class="hero-samples">
-      <div class="hero-samples-title">试试这些灵感</div>
-      <div class="sample-chips">${SAMPLE_PROMPTS.map((p, i) => `<button type="button" class="sample-chip" data-sample="${i}">${escapeHtml(p)}</button>`).join('')}</div>
+      <div class="hero-samples-title"><span>试试这些灵感</span><span>PROMPTS</span></div>
+      <div class="sample-list">
+        ${SAMPLE_PROMPTS.map((p, i) => `<button type="button" class="sample-row" data-sample="${i}"><span class="sample-idx">${String(i + 1).padStart(2, '0')}</span><span class="sample-text">${escapeHtml(p)}</span><span class="sample-arrow">↗</span></button>`).join('')}
+      </div>
     </div>
-    <div class="hero-foot">还没配置 API Key？<button type="button" class="link-btn demo-link" data-action="demo-mode">先切换到演示模式体验 →</button></div>
+    <div class="hero-foot">还没有配置 API Key？<button type="button" class="link-btn demo-link" data-action="demo-mode">先用演示模式体验</button></div>
   </div>`;
 }
 
@@ -1098,7 +1101,7 @@ const templateActions = {
 
 const quotaActions = {
   getConfig: () => state.config,
-  openSettings: (providerId) => openSettings(providerId),
+  openSettings: (providerId, focus) => openSettings(providerId, focus),
   goStudio: () => switchView('studio'),
 };
 
@@ -1106,13 +1109,13 @@ const quotaActions = {
 /* 设置弹窗                                                            */
 /* ================================================================== */
 
-function openSettings(initialProvider = null) {
+function openSettings(initialProvider = null, focus = null) {
   const ids = PROVIDERS.filter((p) => p.id !== 'mock').map((p) => p.id);
   let active = initialProvider && ids.includes(initialProvider) ? initialProvider : ids.includes(state.provider) ? state.provider : 'ark';
 
   const { panel, close } = openOverlay({ className: 'settings-overlay' });
   panel.classList.add('settings-panel');
-  panel.innerHTML = `<button type="button" class="modal-close" id="settingsClose" style="position:absolute;top:12px;right:12px;z-index:5;background:rgba(24,24,38,.92);border:1px solid var(--line)" title="关闭">${icon('close')}</button><div class="settings-nav" id="settingsNav"></div><div class="settings-body" id="settingsBody"></div>`;
+  panel.innerHTML = `<button type="button" class="modal-close" id="settingsClose" style="position:absolute;top:10px;right:10px;z-index:5;background:rgba(17,17,16,.94);border:1px solid var(--line-2)" title="关闭">${icon('close')}</button><div class="settings-nav" id="settingsNav"></div><div class="settings-body" id="settingsBody"></div>`;
   panel.querySelector('#settingsClose').onclick = close;
   const nav = panel.querySelector('#settingsNav');
   const body = panel.querySelector('#settingsBody');
@@ -1137,7 +1140,8 @@ function openSettings(initialProvider = null) {
 
   function formHtml(p, c) {
     const isOpenAI = p.id === 'openai';
-    const hasBilling = p.billing?.type === 'aksk';
+    const billingType = p.billing?.type;
+    const hasBilling = billingType === 'aksk' || billingType === 'adminKey';
     const keyBadge =
       c.keySource === 'env'
         ? '<span class="badge-soft env">来自环境变量</span>'
@@ -1147,7 +1151,9 @@ function openSettings(initialProvider = null) {
     const billingNote =
       p.id === 'ark'
         ? '方舟 API Key 无法查询账户余额。填写火山引擎 <b>AccessKey ID / Secret Access Key</b> 后，「额度中心」会自动查询云账户可用余额；建议使用仅授予 <code>billing:QueryBalanceAcct</code> 只读权限的 IAM 子用户密钥。可在火山引擎控制台 → 访问控制 → 访问密钥 创建。'
-        : '百炼 API Key 无法查询账户余额。填写阿里云 <b>AccessKey ID / Secret Access Key</b> 后，「额度中心」会通过费用中心接口查询账户可用额度；建议使用仅有 <code>AliyunBSSReadOnlyAccess</code> 只读权限的 RAM 子用户密钥。可在阿里云控制台 → 访问控制 RAM → 用户 创建。';
+        : p.id === 'minimax'
+          ? '普通 MiniMax API Key 无法调用官方余额接口。填写 <b>Admin API Key（管理密钥）</b> 后，「额度中心」会通过官方 <code>GET /v1/admin/balance</code> 查询按量付费钱包余额（可用总额、现金、代金券、透支额度、欠费）。不填时：订阅 Key（<code>sk-cp-…</code>）会自动查询 M Plan 5 小时 / 周期额度剩余百分比，普通 Key 会尝试其他余额接口。Admin API Key 可在 MiniMax 控制台的 Admin API 概览 / 接口密钥页创建。'
+          : '百炼 API Key 无法查询账户余额。填写阿里云 <b>AccessKey ID / Secret Access Key</b> 后，「额度中心」会通过费用中心接口查询账户可用额度；建议使用仅有 <code>AliyunBSSReadOnlyAccess</code> 只读权限的 RAM 子用户密钥。可在阿里云控制台 → 访问控制 RAM → 用户 创建。';
     return `
       <div class="settings-head">
         <div>
@@ -1180,9 +1186,11 @@ function openSettings(initialProvider = null) {
             ? '（默认 doubao-seed-1-6-vision-250815）'
             : p.id === 'dashscope'
               ? '（默认 qwen3-vl-plus）'
-              : p.id === 'gemini'
-                ? '（默认 gemini-2.5-flash）'
-                : '（例如 gpt-4o-mini，兼容 OpenAI chat/completions 视觉接口即可）'
+              : p.id === 'minimax'
+                ? '（默认 MiniMax-M4，走 /v1/chat/completions 多模态输入）'
+                : p.id === 'gemini'
+                  ? '（默认 gemini-2.5-flash）'
+                  : '（例如 gpt-4o-mini，兼容 OpenAI chat/completions 视觉接口即可）'
         }。</p>
       </div>
 
@@ -1204,7 +1212,7 @@ function openSettings(initialProvider = null) {
 
       ${
         hasBilling
-          ? `<div class="settings-divider">余额查询凭据（可选）</div>
+          ? `<div class="settings-divider">余额查询凭据（在额度中心查余额时填写）</div>
             <div class="settings-note">${icon('info', 15)}<span>${billingNote}${
               c.billingSource === 'env'
                 ? ' <span class="badge-soft env">已从环境变量读取</span>'
@@ -1212,14 +1220,21 @@ function openSettings(initialProvider = null) {
                   ? ` <span class="badge-soft">已保存 ${escapeHtml(c.billingHint)}</span>`
                   : ''
             }</span></div>
-            <div class="form-row">
-              <label><span>AccessKey ID（AK）</span></label>
-              <input type="password" class="input" id="inpBillingAk" placeholder="${c.hasBilling ? '已保存，留空表示不修改' : 'AccessKey ID'}" autocomplete="off" spellcheck="false" />
-            </div>
-            <div class="form-row">
-              <label><span>Secret Access Key（SK）</span></label>
-              <input type="password" class="input" id="inpBillingSk" placeholder="${c.hasBilling ? '已保存，留空表示不修改' : 'Secret Access Key'}" autocomplete="off" spellcheck="false" />
-            </div>`
+            ${
+              billingType === 'adminKey'
+                ? `<div class="form-row">
+                    <label><span>Admin API Key（管理密钥，可选）</span></label>
+                    <input type="password" class="input" id="inpBillingAdmin" placeholder="${c.hasBilling ? '已保存，留空表示不修改' : 'MiniMax Admin API Key'}" autocomplete="off" spellcheck="false" />
+                  </div>`
+                : `<div class="form-row">
+                    <label><span>AccessKey ID（AK）</span></label>
+                    <input type="password" class="input" id="inpBillingAk" placeholder="${c.hasBilling ? '已保存，留空表示不修改' : 'AccessKey ID'}" autocomplete="off" spellcheck="false" />
+                  </div>
+                  <div class="form-row">
+                    <label><span>Secret Access Key（SK）</span></label>
+                    <input type="password" class="input" id="inpBillingSk" placeholder="${c.hasBilling ? '已保存，留空表示不修改' : 'Secret Access Key'}" autocomplete="off" spellcheck="false" />
+                  </div>`
+            }`
           : ''
       }
 
@@ -1277,6 +1292,9 @@ function openSettings(initialProvider = null) {
           }
           payload.billing = { accessKeyId: ak, secretAccessKey: sk };
         }
+      } else if (p.billing?.type === 'adminKey') {
+        const adminKey = body.querySelector('#inpBillingAdmin').value.trim();
+        if (adminKey) payload.billing = { adminKey };
       }
       btn.disabled = true;
       btn.innerHTML = `<span class="spinner mini-spinner"></span> 保存中…`;
@@ -1339,6 +1357,24 @@ function openSettings(initialProvider = null) {
 
   renderNav();
   renderBody();
+
+  // 从「额度中心 → 去填余额凭据」进来时，自动滚到余额凭据区域并高亮提示
+  if (focus === 'billing') {
+    setTimeout(() => {
+      const divider = body.querySelector('.settings-divider');
+      const anchor = body.querySelector('#inpBillingAk, #inpBillingAdmin, #inpBillingSk');
+      const target = divider || anchor?.closest('.form-row');
+      if (!target) return;
+      const delta = target.getBoundingClientRect().top - body.getBoundingClientRect().top;
+      body.scrollTop = Math.max(0, body.scrollTop + delta - 18);
+      const note = divider?.nextElementSibling;
+      if (note?.classList.contains('settings-note')) {
+        note.classList.add('flash');
+        setTimeout(() => note.classList.remove('flash'), 2200);
+      }
+      anchor?.focus({ preventScroll: true });
+    }, 80);
+  }
 }
 
 /* ================================================================== */
